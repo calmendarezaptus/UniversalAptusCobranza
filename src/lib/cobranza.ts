@@ -95,6 +95,26 @@ export function formatMoney(n: number, moneda?: string) {
   const s = (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return moneda ? `${s} ${moneda}` : s
 }
+// Como los otros reportes: "$1,234.56" (signo después del $); el código de moneda va aparte.
+export const dinero = (n: number) => '$' + formatMoney(n)
+
+// Facturas del estado de cuenta agrupadas por moneda, en el orden de totales_por_moneda (MXN, USD…).
+// Si una moneda no viniera en los totales, se suma aquí para no perder facturas.
+export function facturasPorMoneda(ec: Pick<EstadoCuenta, 'facturas' | 'totales_por_moneda'>): { total: TotalEc; facturas: FacturaEc[] }[] {
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  const grupos = new Map<string, FacturaEc[]>()
+  for (const f of ec.facturas) { const l = grupos.get(f.moneda); if (l) l.push(f); else grupos.set(f.moneda, [f]) }
+  const orden = [...ec.totales_por_moneda.map(t => t.moneda), ...[...grupos.keys()].filter(m => !ec.totales_por_moneda.some(t => t.moneda === m))]
+  return orden.filter(m => grupos.has(m)).map(m => {
+    const facturas = grupos.get(m)!
+    const total = ec.totales_por_moneda.find(t => t.moneda === m) ?? {
+      moneda: m, facturas: facturas.length, total: r2(facturas.reduce((s, f) => s + f.total, 0)), pagos: r2(facturas.reduce((s, f) => s + f.pagos, 0)),
+      saldo: r2(facturas.reduce((s, f) => s + f.saldo, 0)), antiguedad: { por_vencer: 0, d1_30: 0, d31_60: 0, d61_90: 0, mas_90: 0 },
+    }
+    return { total, facturas }
+  })
+}
+
 export function formatFecha(iso: string) {
   const [y, m, d] = (iso || '').slice(0, 10).split('-')
   return y && m && d ? `${d}/${m}/${y}` : iso

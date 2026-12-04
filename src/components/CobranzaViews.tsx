@@ -4,15 +4,22 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/utils'
-import { inputCls, labelCls } from '@/lib/ui'
+import { inputCls } from '@/lib/ui'
 import {
-  ANTIGUEDAD, archivo, clienteOptions, descargar, estadoCuentaCsv, formatFecha, formatMoney, getClientes, getEstadoCuenta, getFacturasCfdi, getLedes,
+  ANTIGUEDAD, archivo, clienteOptions, descargar, dinero, estadoCuentaCsv, facturasPorMoneda, formatFecha, getClientes, getEstadoCuenta, getFacturasCfdi, getLedes,
   PROVEEDOR_LABEL, STATUS_LABEL, validateEstadoCuenta, validateLedes, type EstadoCuenta, type FacturasCfdi, type FiltrosEc, type Ledes, type OpcionesLedes, type Option,
 } from '@/lib/cobranza'
 
-const th = 'py-1.5 pr-3 font-medium text-[11px] text-slate-500'
-const num = 'tabular-nums text-right whitespace-nowrap'
-const box = 'border border-slate-200 rounded-xl bg-white p-3 sm:p-4'
+const th = 'px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 text-left whitespace-nowrap'
+const num = 'px-2 text-right tabular-nums whitespace-nowrap'
+const td = 'px-2 py-1'
+const barra = 'border border-slate-200 rounded-xl bg-white px-3 py-2'
+// Tabla densa con encabezado fijo dentro de un recuadro que ocupa casi toda la ventana.
+const marco = 'border border-slate-200 rounded-xl bg-white overflow-auto max-h-[calc(100vh-120px)]'
+const thead = 'sticky top-0 z-10 bg-white shadow-[0_1px_0_#e2e8f0]'
+const fila = 'border-b border-slate-100 hover:bg-theme-light/60 text-slate-700'
+const miniLabel = 'text-[10px] font-semibold uppercase tracking-wide text-slate-500'
+const Mon = ({ m }: { m?: string }) => m ? <span className="ml-1 text-[10px] font-semibold opacity-60">{m}</span> : null
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 const aborted = (e: unknown) => (e as Error)?.name === 'AbortError'
 
@@ -21,7 +28,7 @@ function Aviso({ children, tone = 'error' }: { children: React.ReactNode; tone?:
     <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{children}</p>
 }
 const statusCls = (s: string) => s === 'overdue' ? 'bg-red-50 text-red-700 border-red-200' : s === 'paid' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-50 text-slate-600 border-slate-200'
-const Status = ({ s }: { s: string }) => <span className={cn('text-[10px] font-semibold rounded px-1.5 py-0.5 border whitespace-nowrap', statusCls(s))}>{STATUS_LABEL[s] ?? s}</span>
+const Status = ({ s }: { s: string }) => <span className={cn('text-[10px] font-semibold rounded px-1.5 py-px border whitespace-nowrap', statusCls(s))}>{STATUS_LABEL[s] ?? s}</span>
 
 // ── Estado de cuenta ──
 export function EstadoCuentaTab({ org }: { org: string }) {
@@ -50,25 +57,32 @@ export function EstadoCuentaTab({ org }: { org: string }) {
   }, [org, f])
 
   const mostrado = ec && ec.cliente.zoho_id === f.cliente_id ? ec : null
+  const grupos = useMemo(() => (mostrado ? facturasPorMoneda(mostrado) : []), [mostrado])
   return (
-    <div className="space-y-4">
-      <div className={cn(box, 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto_160px_160px] gap-3 items-end')}>
-        <SearchSelect label="Cliente" icon={<Building2 className="w-3.5 h-3.5 text-slate-400" />} options={clientes.rows} value={f.cliente_id}
-          onChange={id => setF(x => ({ ...x, cliente_id: id }))} loading={clientes.loading} placeholder="Elegir cliente" searchPlaceholder="Buscar cliente..."
-          emptyText="No se encontraron clientes." onRefresh={() => void loadClientes()} allowClear={false} />
-        <div className="space-y-2"><span className={cn(labelCls, 'block ml-1')}>Facturas</span>
-          <div className="flex gap-1 bg-slate-50 p-1 rounded-lg border border-slate-200 w-max" role="radiogroup" aria-label="Facturas">
+    <div className="space-y-2">
+      <div className={cn(barra, 'flex flex-wrap items-end gap-2')}>
+        <div className="w-full sm:w-96">
+          <SearchSelect label="Cliente" icon={<Building2 className="w-3.5 h-3.5 text-slate-400" />} options={clientes.rows} value={f.cliente_id}
+            onChange={id => setF(x => ({ ...x, cliente_id: id }))} loading={clientes.loading} placeholder="Elegir cliente" searchPlaceholder="Buscar cliente..."
+            emptyText="No se encontraron clientes." onRefresh={() => void loadClientes()} allowClear={false} />
+        </div>
+        <div className="flex flex-col gap-0.5"><span className={miniLabel}>Facturas</span>
+          <div className="flex gap-1 bg-slate-50 p-0.5 rounded-lg border border-slate-200 w-max" role="radiogroup" aria-label="Facturas">
             {(['pendientes', 'todas'] as const).map(v => (
               <button key={v} type="button" role="radio" aria-checked={f.estado === v} onClick={() => setF(x => ({ ...x, estado: v }))}
-                className={cn('px-3 h-7 text-xs font-semibold rounded-md border', f.estado === v ? 'bg-white text-theme-text shadow-sm border-slate-200' : 'text-slate-500 border-transparent hover:bg-theme-light')}>
+                className={cn('px-2.5 h-7 text-xs font-semibold rounded-md border', f.estado === v ? 'bg-white text-theme-text shadow-sm border-slate-200' : 'text-slate-500 border-transparent hover:bg-theme-light')}>
                 {v === 'pendientes' ? 'Con saldo' : 'Todas'}</button>
             ))}
           </div>
         </div>
-        <label className="space-y-2"><span className={cn(labelCls, 'block ml-1')}>Desde (fecha factura)</span>
-          <Input type="date" className={inputCls} value={f.desde} onChange={e => setF(x => ({ ...x, desde: e.target.value }))} /></label>
-        <label className="space-y-2"><span className={cn(labelCls, 'block ml-1')}>Fecha de corte</span>
-          <Input type="date" className={inputCls} value={f.hasta} onChange={e => setF(x => ({ ...x, hasta: e.target.value }))} /></label>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>Desde (fecha factura)</span>
+          <Input type="date" className={cn(inputCls, 'h-8 w-36')} value={f.desde} onChange={e => setF(x => ({ ...x, desde: e.target.value }))} /></label>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>Fecha de corte</span>
+          <Input type="date" className={cn(inputCls, 'h-8 w-36')} value={f.hasta} onChange={e => setF(x => ({ ...x, hasta: e.target.value }))} /></label>
+        {mostrado && (
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200 ml-auto" disabled={!mostrado.facturas.length}
+            onClick={() => descargar(`Estado de cuenta ${archivo(mostrado.cliente.nombre)} ${mostrado.fecha_corte}.csv`, estadoCuentaCsv(mostrado))}><Download className="w-3.5 h-3.5" />CSV</Button>
+        )}
       </div>
       {clientes.error && <Aviso>{clientes.error}</Aviso>}
       {error && <Aviso>{error}</Aviso>}
@@ -76,78 +90,79 @@ export function EstadoCuentaTab({ org }: { org: string }) {
       {!f.cliente_id && <p className="text-sm text-slate-500">Elige un cliente para ver su estado de cuenta.</p>}
       {loading && <p role="status" className="text-sm text-slate-600 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-theme-text" />Consultando Books…</p>}
       {mostrado && (
-        <div className={cn('space-y-4 transition-opacity', loading && 'opacity-50')}>
-          <div className={cn(box, 'flex flex-wrap justify-between gap-3')}>
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900">{mostrado.cliente.razon_social || mostrado.cliente.nombre}</p>
-              <p className="text-xs text-slate-500">{[mostrado.cliente.rfc, ...(mostrado.cliente.domicilio ?? [])].filter(Boolean).join(' · ')}</p>
-              <p className="text-xs text-slate-500 mt-1">Responsable de cobranza: <span className="text-slate-700">{mostrado.responsable_cobranza || 'sin asignar'}</span> · Corte {formatFecha(mostrado.fecha_corte)}</p>
-            </div>
-            <div className="flex gap-4 text-right">
-              {mostrado.cliente.saldo_por_cobrar != null && <div><p className="text-[11px] text-slate-500">Saldo por cobrar (Books)</p><p className="text-lg font-bold tabular-nums">{formatMoney(mostrado.cliente.saldo_por_cobrar, mostrado.cliente.moneda)}</p></div>}
-              {!!mostrado.cliente.creditos_sin_aplicar && <div><p className="text-[11px] text-slate-500">Créditos sin aplicar</p><p className="text-lg font-bold tabular-nums text-emerald-700">{formatMoney(mostrado.cliente.creditos_sin_aplicar, mostrado.cliente.moneda)}</p></div>}
-            </div>
+        <div className={cn('space-y-2 transition-opacity', loading && 'opacity-50')}>
+          {/* Cliente en una franja */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border border-slate-200 rounded-lg bg-white px-3 py-1.5 text-[11px] text-slate-500">
+            <span className="min-w-0">
+              <b className="text-sm text-slate-900">{mostrado.cliente.razon_social || mostrado.cliente.nombre}</b>
+              {[mostrado.cliente.rfc, ...(mostrado.cliente.domicilio ?? [])].filter(Boolean).map(x => <span key={x}> · {x}</span>)}
+            </span>
+            <span className="flex flex-wrap gap-x-4">
+              <span>Cobranza: <b className="text-slate-700">{mostrado.responsable_cobranza || 'sin asignar'}</b></span>
+              <span>Corte {formatFecha(mostrado.fecha_corte)}</span>
+              {mostrado.cliente.saldo_por_cobrar != null && <span>Saldo por cobrar (Books) <b className="text-sm text-slate-900 tabular-nums">{dinero(mostrado.cliente.saldo_por_cobrar)}</b><Mon m={mostrado.cliente.moneda} /></span>}
+              {!!mostrado.cliente.creditos_sin_aplicar && <span>Créditos sin aplicar <b className="text-emerald-700 tabular-nums">{dinero(mostrado.cliente.creditos_sin_aplicar)}</b><Mon m={mostrado.cliente.moneda} /></span>}
+            </span>
           </div>
 
-          {mostrado.totales_por_moneda.map(t => {
-            const max = Math.max(...ANTIGUEDAD.map(a => t.antiguedad[a.key]), 0)
-            return (
-              <div key={t.moneda} className={box}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                  <p className="text-sm font-semibold text-slate-800">{t.moneda} · {t.facturas} factura(s)</p>
-                  <p className="text-xs text-slate-500">Total {formatMoney(t.total)} · pagado {formatMoney(t.pagos)} · <span className="font-semibold text-slate-900 text-sm">saldo {formatMoney(t.saldo, t.moneda)}</span></p>
-                </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {ANTIGUEDAD.map((a, i) => {
-                    const v = t.antiguedad[a.key]
-                    return (
-                      <div key={a.key} className="min-w-0">
-                        <div className="h-16 flex items-end bg-slate-50 rounded border border-slate-100">
-                          <div className={cn('w-full rounded-b', i === 0 ? 'bg-emerald-400' : i < 3 ? 'bg-amber-400' : 'bg-red-400')} style={{ height: max ? `${Math.max(4, (v / max) * 100)}%` : '0%', opacity: v ? 1 : 0 }} />
-                        </div>
-                        <p className="mt-1 text-[10px] text-slate-500 truncate">{a.label}</p>
-                        <p className="text-xs font-semibold tabular-nums truncate">{formatMoney(v)}</p>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
-
-          <div className={box}>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <h2 className="text-sm font-semibold text-slate-800">Facturas ({mostrado.facturas.length})</h2>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200" disabled={!mostrado.facturas.length}
-                onClick={() => descargar(`Estado de cuenta ${archivo(mostrado.cliente.nombre)} ${mostrado.fecha_corte}.csv`, estadoCuentaCsv(mostrado))}><Download className="w-3.5 h-3.5" />CSV</Button>
+          {/* Antigüedad de saldos: una fila por moneda */}
+          {!!mostrado.totales_por_moneda.length && (
+            <div className="border border-slate-200 rounded-xl bg-white overflow-x-auto">
+              <table className="w-full min-w-[900px] text-xs">
+                <thead><tr className="border-b border-slate-200">
+                  <th className={th}>Moneda</th><th className={cn(th, 'text-right')}>Facturas</th><th className={cn(th, 'text-right')}>Total</th><th className={cn(th, 'text-right')}>Pagado</th>
+                  {ANTIGUEDAD.map(x => <th key={x.key} className={cn(th, 'text-right')}>{x.label}</th>)}<th className={cn(th, 'text-right')}>Saldo</th>
+                </tr></thead>
+                <tbody>
+                  {mostrado.totales_por_moneda.map(t => (
+                    <tr key={t.moneda} className={fila}>
+                      <td className={cn(td, 'font-semibold')}>{t.moneda}</td><td className={cn(num, 'py-1')}>{t.facturas}</td>
+                      <td className={cn(num, 'py-1')}>{dinero(t.total)}</td><td className={cn(num, 'py-1')}>{dinero(t.pagos)}</td>
+                      {ANTIGUEDAD.map((x, i) => {
+                        const v = t.antiguedad[x.key]
+                        return <td key={x.key} className={cn(num, 'py-1', !v ? 'text-slate-300' : i === 0 ? 'text-emerald-700' : i < 3 ? 'text-amber-700 font-semibold' : 'text-red-700 font-semibold')}>{v ? dinero(v) : '—'}</td>
+                      })}
+                      <td className={cn(num, 'py-1 font-bold text-slate-900')}>{dinero(t.saldo)}<Mon m={t.moneda} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            {!mostrado.facturas.length ? <p className="text-sm text-emerald-700 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Sin facturas {f.estado === 'pendientes' ? 'con saldo' : 'en el rango'}.</p> : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-xs">
-                  <thead><tr className="text-left border-b border-slate-200">
-                    <th className={th}>Factura</th><th className={th}>Fecha</th><th className={th}>Vence</th><th className={cn(th, 'text-right')}>Días vencida</th>
-                    <th className={cn(th, 'text-right')}>Total</th><th className={cn(th, 'text-right')}>Pagos</th><th className={cn(th, 'text-right')}>Saldo</th><th className={th}>CFDI</th><th className={th}>Estado</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {mostrado.facturas.map(x => (
-                      <tr key={x.zoho_invoice_id ?? x.numero}>
-                        <td className="py-1.5 pr-3 font-medium whitespace-nowrap">{x.numero}{x.prebill_id ? <span className="block text-[10px] text-slate-500 font-normal">Prebill #{x.prebill_id}</span> : null}</td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap">{formatFecha(x.fecha)}</td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap">{formatFecha(x.vence)}</td>
-                        <td className={cn(num, 'py-1.5 pr-3', x.dias_vencidos > 90 ? 'text-red-700 font-semibold' : x.dias_vencidos > 0 ? 'text-amber-700' : '')}>{x.dias_vencidos > 0 ? x.dias_vencidos : '—'}</td>
-                        <td className={cn(num, 'py-1.5 pr-3')}>{formatMoney(x.total)} <span className="text-[10px] text-slate-500">{x.moneda}</span></td>
-                        <td className={cn(num, 'py-1.5 pr-3')}>{formatMoney(x.pagos)}</td>
-                        <td className={cn(num, 'py-1.5 pr-3 font-semibold')}>{formatMoney(x.saldo)}</td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap">{x.folio_cfdi || <span className="text-slate-400">—</span>}</td>
-                        <td className="py-1.5"><Status s={x.status} /></td>
+          )}
+
+          {!mostrado.facturas.length ? <p className="text-sm text-emerald-700 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Sin facturas {f.estado === 'pendientes' ? 'con saldo' : 'en el rango'}.</p> : (
+            <div className={marco}>
+              <table className="w-full min-w-[960px] text-xs">
+                <thead className={thead}><tr>
+                  <th className={th}>Factura</th><th className={th}>Prebill</th><th className={th}>Fecha</th><th className={th}>Vence</th><th className={cn(th, 'text-right')}>Días vencida</th>
+                  <th className={cn(th, 'text-right')}>Total</th><th className={cn(th, 'text-right')}>Pagos</th><th className={cn(th, 'text-right')}>Saldo</th><th className={th}>Folio CFDI</th><th className={th}>Estado</th>
+                </tr></thead>
+                <tbody>
+                  {grupos.map(g => [
+                    <tr key={'m:' + g.total.moneda} className="bg-theme-from text-white font-bold text-[13px]">
+                      <td colSpan={5} className="px-2 py-1">{g.total.moneda} <span className="text-[10px] font-normal opacity-70">{g.facturas.length} factura(s)</span></td>
+                      <td className={num}>{dinero(g.total.total)}</td><td className={num}>{dinero(g.total.pagos)}</td><td className={num}>{dinero(g.total.saldo)}<Mon m={g.total.moneda} /></td><td colSpan={2} />
+                    </tr>,
+                    ...g.facturas.map(x => (
+                      <tr key={x.zoho_invoice_id ?? x.numero} className={fila}>
+                        <td className={cn(td, 'font-semibold text-slate-900 whitespace-nowrap')}>{x.numero}</td>
+                        <td className={cn(td, 'whitespace-nowrap text-theme-text')}>{x.prebill_id ? `#${x.prebill_id}` : <span className="text-slate-300">—</span>}</td>
+                        <td className={cn(td, 'tabular-nums whitespace-nowrap')}>{formatFecha(x.fecha)}</td>
+                        <td className={cn(td, 'tabular-nums whitespace-nowrap')}>{formatFecha(x.vence)}</td>
+                        <td className={cn(num, 'py-1', x.dias_vencidos > 90 ? 'text-red-700 font-semibold' : x.dias_vencidos > 0 ? 'text-amber-700' : 'text-slate-300')}>{x.dias_vencidos > 0 ? x.dias_vencidos : '—'}</td>
+                        <td className={cn(num, 'py-1')}>{dinero(x.total)}</td>
+                        <td className={cn(num, 'py-1')}>{dinero(x.pagos)}</td>
+                        <td className={cn(num, 'py-1 font-semibold text-slate-900')}>{dinero(x.saldo)}<Mon m={x.moneda} /></td>
+                        <td className={cn(td, 'whitespace-nowrap')} title={x.uuid_cfdi}>{x.folio_cfdi || <span className="text-slate-300">—</span>}</td>
+                        <td className={td}><Status s={x.status} /></td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {mostrado.avisos?.map(a => <p key={a} className="mt-2 text-[11px] text-amber-800">• {a}</p>)}
-          </div>
+                    )),
+                  ])}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {mostrado.avisos?.map(a => <p key={a} className="text-[11px] text-amber-800">• {a}</p>)}
         </div>
       )}
     </div>
@@ -171,53 +186,56 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
   }, [data, texto])
   const conProblema = (data?.facturas ?? []).filter(x => x.problemas?.length).length
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">
-          {data ? <>CFDI desde <span className="font-semibold text-slate-700">{PROVEEDOR_LABEL[data.proveedor] ?? data.proveedor}</span>{data.solo_pagadas ? ' · solo cuentan las facturas pagadas' : ''}{conProblema ? ` · ${conProblema} con algo que revisar` : ''}</> : ' '}
+    <div className="space-y-2">
+      <div className={cn(barra, 'flex flex-wrap items-center justify-between gap-2')}>
+        <p className="text-[11px] text-slate-500">
+          {data ? <>CFDI desde <span className="font-semibold text-slate-700">{PROVEEDOR_LABEL[data.proveedor] ?? data.proveedor}</span>{data.solo_pagadas ? ' · solo cuentan las facturas pagadas' : ''}
+            {' · '}{rows.length} de {data.facturas.length} factura(s){conProblema ? ` · ${conProblema} con algo que revisar` : ''}</> : ' '}
         </p>
         <div className="flex gap-2 items-center">
-          <div className="relative w-56">
+          <div className="relative w-64">
             <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <Input className={cn(inputCls, 'pl-8')} placeholder="Buscar cliente o factura" value={texto} onChange={e => setTexto(e.target.value)} aria-label="Buscar factura" />
+            <Input className={cn(inputCls, 'h-8 pl-8')} placeholder="Buscar cliente, factura o UUID" value={texto} onChange={e => setTexto(e.target.value)} aria-label="Buscar factura" />
           </div>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 border-slate-200" disabled={loading} onClick={() => void load(true)}><RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />Volver a leer CFDI</Button>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200" disabled={loading} onClick={() => void load(true)}><RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />Volver a leer CFDI</Button>
         </div>
       </div>
       {error && <Aviso>{error}</Aviso>}
       {loading && !data && <p role="status" className="text-sm text-slate-600 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-theme-text" />Cargando…</p>}
-      {data && (
-        <div className={cn(box, 'overflow-x-auto')}>
-          {!rows.length ? <p className="text-sm text-slate-500">{data.facturas.length ? 'Ninguna factura coincide.' : 'Todavía no hay Prebills facturadas.'}</p> : (
-            <table className="w-full min-w-[860px] text-xs">
-              <thead><tr className="text-left border-b border-slate-200">
-                <th className={th}>Prebill</th><th className={th}>Cliente</th><th className={th}>Factura</th><th className={cn(th, 'text-right')}>Total</th><th className={th}>CFDI</th><th className={th}>Qué revisar</th><th className={th}></th>
-              </tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map(x => (
-                  <tr key={x.prebill_id} className="align-top">
-                    <td className="py-1.5 pr-3 font-medium">#{x.prebill_id}</td>
-                    <td className="py-1.5 pr-3">{x.cliente_nombre}</td>
-                    <td className="py-1.5 pr-3 whitespace-nowrap">{x.factura.numero} <Status s={x.factura.status} />{x.factura.fecha && <span className="block text-[10px] text-slate-500">{formatFecha(x.factura.fecha)}</span>}</td>
-                    <td className={cn(num, 'py-1.5 pr-3')}>{formatMoney(x.factura.total)} <span className="text-[10px] text-slate-500">{x.factura.moneda}</span></td>
-                    <td className="py-1.5 pr-3">
-                      {x.cfdi ? <><span className="font-medium">{[x.cfdi.serie, x.cfdi.folio].filter(Boolean).join('-') || 'Registrado'}</span> <span className="text-[10px] text-slate-500">{x.cfdi.estado}</span>
-                        {x.cfdi.uuid && <span className="block text-[10px] text-slate-500 break-all">{x.cfdi.uuid}</span>}</>
-                        : x.aplica === false ? <span className="text-slate-500" title={x.motivo ?? ''}>Aún no aplica</span> : <span className="text-amber-700">Sin CFDI</span>}
+      {data && (!rows.length ? <p className="text-sm text-slate-500">{data.facturas.length ? 'Ninguna factura coincide.' : 'Todavía no hay Prebills facturadas.'}</p> : (
+        <div className={marco}>
+          <table className="w-full min-w-[1000px] table-fixed text-xs">
+            <colgroup><col className="w-[70px]" /><col /><col className="w-[120px]" /><col className="w-[96px]" /><col className="w-[84px]" /><col className="w-[140px]" /><col className="w-[170px]" /><col className="w-[25%]" /><col className="w-[76px]" /></colgroup>
+            <thead className={thead}><tr>
+              <th className={th}>Prebill</th><th className={th}>Cliente</th><th className={th}>Factura</th><th className={th}>Estado</th><th className={th}>Fecha</th>
+              <th className={cn(th, 'text-right')}>Total</th><th className={th}>CFDI</th><th className={th}>Qué revisar</th><th className={th}></th>
+            </tr></thead>
+            <tbody>
+              {rows.map(x => {
+                const revisar = [...(x.aplica === false && x.motivo ? [x.motivo] : []), ...(x.problemas ?? []).map(p => `${p.descripcion}${p.detalle ? ` (${p.detalle})` : ''}`)]
+                const grave = x.problemas?.some(p => p.severidad === 'error')
+                return (
+                  <tr key={x.prebill_id} className={fila}>
+                    <td className={cn(td, 'font-semibold text-theme-text')}>#{x.prebill_id}</td>
+                    <td className={cn(td, 'truncate')} title={x.cliente_nombre}>{x.cliente_nombre}</td>
+                    <td className={cn(td, 'font-semibold text-slate-900 truncate')}>{x.factura.numero}</td>
+                    <td className={td}><Status s={x.factura.status} /></td>
+                    <td className={cn(td, 'tabular-nums whitespace-nowrap')}>{x.factura.fecha ? formatFecha(x.factura.fecha) : ''}</td>
+                    <td className={cn(num, 'py-1')}>{dinero(x.factura.total)}<Mon m={x.factura.moneda} /></td>
+                    <td className={cn(td, 'truncate')} title={x.cfdi?.uuid ?? (x.aplica === false ? x.motivo ?? '' : '')}>
+                      {x.cfdi ? <><span className="font-semibold">{[x.cfdi.serie, x.cfdi.folio].filter(Boolean).join('-') || 'Registrado'}</span> <span className="text-[10px] text-slate-500">{x.cfdi.estado}</span></>
+                        : x.aplica === false ? <span className="text-slate-500">Aún no aplica</span> : <span className="text-amber-700 font-semibold">Sin CFDI</span>}
                     </td>
-                    <td className="py-1.5 pr-3 max-w-[280px]">
-                      {x.aplica === false && x.motivo && <span className="block text-[11px] text-slate-500">{x.motivo}</span>}
-                      {x.problemas?.map(p => <span key={p.tipo} className={cn('block text-[11px]', p.severidad === 'error' ? 'text-red-700' : 'text-amber-800')}>{p.descripcion}{p.detalle ? ` (${p.detalle})` : ''}</span>)}
-                    </td>
-                    <td className="py-1.5"><Button variant="outline" size="sm" className="h-7 text-[11px] gap-1 border-slate-200" onClick={() => onLedes(x.prebill_id)}><FileCode2 className="w-3 h-3" />LEDES</Button></td>
+                    <td className={cn(td, 'truncate text-[11px]', grave ? 'text-red-700' : revisar.length ? 'text-amber-800' : 'text-slate-300')} title={revisar.join('\n')}>{revisar.join(' · ') || '—'}</td>
+                    <td className="px-2 py-0.5"><Button variant="outline" size="sm" className="h-6 px-2 text-[11px] gap-1 border-slate-200" onClick={() => onLedes(x.prebill_id)}><FileCode2 className="w-3 h-3" />LEDES</Button></td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                )
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
-      <p className="text-[11px] text-slate-500">El CFDI se registra en Aptus o en Zoho Creator según la configuración del despacho; aquí solo se consulta.</p>
+      ))}
+      <p className="text-[11px] text-slate-500">El CFDI se registra en Aptus o en Zoho Creator según la configuración del despacho; aquí solo se consulta. Pasa el cursor sobre el CFDI para ver el UUID.</p>
     </div>
   )
 }
@@ -243,37 +261,36 @@ export function LedesTab({ org, prebillInicial }: { org: string; prebillInicial:
   useEffect(() => { setPrebill(prebillInicial); if (prebillInicial) void generar(prebillInicial) }, [prebillInicial]) // eslint-disable-line react-hooks/exhaustive-deps
   const factura = ledes?.filas[0]?.INVOICE_NUMBER
   return (
-    <div className="space-y-4">
-      <form className={cn(box, 'grid grid-cols-2 lg:grid-cols-[120px_repeat(3,minmax(0,1fr))_auto] gap-3 items-end')} onSubmit={e => { e.preventDefault(); void generar() }}>
-        <label className="space-y-1"><span className={labelCls}>Prebill</span>
-          <Input inputMode="numeric" className={inputCls} placeholder="Ej. 3" value={prebill} onChange={e => setPrebill(e.target.value.replace(/\D/g, ''))} /></label>
-        <label className="space-y-1"><span className={labelCls}>ID del cliente (opcional)</span>
-          <Input className={inputCls} placeholder="Por omisión: ID de Books" value={o.client_id} onChange={e => setO(x => ({ ...x, client_id: e.target.value }))} /></label>
-        <label className="space-y-1"><span className={labelCls}>Asunto del cliente (opcional)</span>
-          <Input className={inputCls} placeholder="CLIENT_MATTER_ID" value={o.client_matter_id} onChange={e => setO(x => ({ ...x, client_matter_id: e.target.value }))} /></label>
-        <label className="space-y-1"><span className={labelCls}>ID del despacho (opcional)</span>
-          <Input className={inputCls} placeholder="Por omisión: RFC o nombre" value={o.law_firm_id} onChange={e => setO(x => ({ ...x, law_firm_id: e.target.value }))} /></label>
-        <Button type="submit" className="h-9 col-span-2 lg:col-span-1" disabled={!!invalid || loading}>{loading ? 'Armando…' : 'Generar'}</Button>
+    <div className="space-y-2">
+      <form className={cn(barra, 'flex flex-wrap items-end gap-2')} onSubmit={e => { e.preventDefault(); void generar() }}>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>Prebill</span>
+          <Input inputMode="numeric" className={cn(inputCls, 'h-8 w-24')} placeholder="Ej. 3" value={prebill} onChange={e => setPrebill(e.target.value.replace(/\D/g, ''))} /></label>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>ID del cliente (opcional)</span>
+          <Input className={cn(inputCls, 'h-8 w-52')} placeholder="Por omisión: ID de Books" value={o.client_id} onChange={e => setO(x => ({ ...x, client_id: e.target.value }))} /></label>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>Asunto del cliente (opcional)</span>
+          <Input className={cn(inputCls, 'h-8 w-52')} placeholder="CLIENT_MATTER_ID" value={o.client_matter_id} onChange={e => setO(x => ({ ...x, client_matter_id: e.target.value }))} /></label>
+        <label className="flex flex-col gap-0.5"><span className={miniLabel}>ID del despacho (opcional)</span>
+          <Input className={cn(inputCls, 'h-8 w-52')} placeholder="Por omisión: RFC o nombre" value={o.law_firm_id} onChange={e => setO(x => ({ ...x, law_firm_id: e.target.value }))} /></label>
+        <Button type="submit" className="h-8" disabled={!!invalid || loading}>{loading ? 'Armando…' : 'Generar'}</Button>
+        {ledes && <Button type="button" variant="outline" className="h-8 gap-1.5 border-slate-200 ml-auto" onClick={() => descargar(`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}.txt`, ledes.texto, 'text/plain;charset=utf-8')}><Download className="w-4 h-4" />Descargar .txt</Button>}
       </form>
       {prebill && invalid && <Aviso>{invalid}</Aviso>}
       {error && <Aviso>{error}</Aviso>}
       {ledes && (
-        <div className={cn('space-y-3 transition-opacity', loading && 'opacity-50')}>
-          <div className={cn(box, 'flex flex-wrap items-center justify-between gap-3')}>
-            <div>
-              <p className="text-sm font-semibold text-slate-800">Prebill #{ledes.prebill_id}{factura ? ` · ${factura}` : ''}</p>
-              <p className="text-xs text-slate-500">{ledes.lineas} línea(s) · INVOICE_TOTAL {formatMoney(ledes.invoice_total)} (sin impuestos)</p>
-            </div>
-            <Button className="h-9 gap-1.5" onClick={() => descargar(`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}.txt`, ledes.texto, 'text/plain;charset=utf-8')}><Download className="w-4 h-4" />Descargar .txt</Button>
+        <div className={cn('space-y-2 transition-opacity', loading && 'opacity-50')}>
+          <div className="flex flex-wrap items-baseline gap-x-4 border border-slate-200 rounded-lg bg-white px-3 py-1.5 text-[11px] text-slate-500">
+            <b className="text-sm text-slate-900">Prebill #{ledes.prebill_id}{factura ? ` · ${factura}` : ''}</b>
+            <span>{ledes.lineas} línea(s)</span>
+            <span>INVOICE_TOTAL <b className="text-slate-900 tabular-nums">{dinero(ledes.invoice_total)}</b> (sin impuestos)</span>
           </div>
           {ledes.avisos?.map(a => <Aviso key={a} tone="warn">{a}</Aviso>)}
-          <div className={cn(box, 'overflow-x-auto')}>
-            <table className="w-full min-w-[900px] text-xs">
-              <thead><tr className="text-left border-b border-slate-200">{COLS.map(([k, l]) => <th key={k} className={cn(th, RIGHT.has(k) && 'text-right')}>{l}</th>)}</tr></thead>
-              <tbody className="divide-y divide-slate-100">
+          <div className={marco}>
+            <table className="w-full min-w-[1000px] text-xs">
+              <thead className={thead}><tr>{COLS.map(([k, l]) => <th key={k} className={cn(th, RIGHT.has(k) && 'text-right')}>{l}</th>)}</tr></thead>
+              <tbody>
                 {ledes.filas.map((r, i) => (
-                  <tr key={i} className="align-top">
-                    {COLS.map(([k]) => <td key={k} className={cn('py-1.5 pr-3', RIGHT.has(k) && num, k === 'LINE_ITEM_DESCRIPTION' && 'max-w-[280px] break-words')}>
+                  <tr key={i} className={fila}>
+                    {COLS.map(([k]) => <td key={k} className={cn(td, RIGHT.has(k) && num, k === 'LINE_ITEM_DESCRIPTION' ? 'max-w-[360px] truncate' : 'whitespace-nowrap')} title={k === 'LINE_ITEM_DESCRIPTION' ? r[k] : undefined}>
                       {k === 'LINE_ITEM_DATE' ? ledesFecha(r[k] ?? '') : (r[k] || <span className="text-slate-300">—</span>)}</td>)}
                   </tr>
                 ))}

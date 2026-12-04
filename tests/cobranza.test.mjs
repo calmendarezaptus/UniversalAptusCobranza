@@ -59,3 +59,17 @@ test('lecturas: error con el mensaje de la API; forma inesperada falla; ruta cor
     await assert.rejects(lib.getClientes('1'), /conexión/)
   } finally { globalThis.fetch = original }
 })
+
+test('facturas por moneda: orden de los totales, sin perder monedas que no vengan en ellos', () => {
+  const f = (numero, moneda, saldo) => ({ numero, moneda, fecha: '', vence: '', status: 'sent', total: saldo, pagos: 0, saldo, dias_vencidos: 0 })
+  const ag = { por_vencer: 0, d1_30: 0, d31_60: 0, d61_90: 0, mas_90: 0 }
+  const ec = {
+    facturas: [f('A', 'USD', 1), f('B', 'MXN', 2), f('C', 'USD', 3), f('D', 'EUR', 0.1), f('E', 'EUR', 0.2)],
+    totales_por_moneda: [{ moneda: 'MXN', facturas: 1, total: 2, pagos: 0, saldo: 2, antiguedad: ag }, { moneda: 'USD', facturas: 2, total: 4, pagos: 0, saldo: 4, antiguedad: ag }],
+  }
+  const g = lib.facturasPorMoneda(ec)
+  assert.deepEqual(g.map(x => [x.total.moneda, x.facturas.map(y => y.numero).join('')]), [['MXN', 'B'], ['USD', 'AC'], ['EUR', 'DE']])
+  assert.equal(g[2].total.saldo, 0.3)
+  assert.deepEqual(lib.facturasPorMoneda({ facturas: [], totales_por_moneda: ec.totales_por_moneda }), [])
+  assert.equal(lib.dinero(-12.5), '$-12.50')
+})
