@@ -52,13 +52,13 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-2 sm:p-3 lg:p-4 flex justify-center items-start font-sans w-full">
+    <div className="min-h-screen bg-slate-50/50 p-2 sm:p-3 lg:p-4 print:p-0 flex justify-center items-start font-sans w-full">
       <Toaster position="top-center" richColors />
-      <Card className="w-full bg-gradient-to-b from-[#F5F8FD] to-white border border-slate-200 rounded-[20px] overflow-hidden p-3 sm:p-4 relative animate__animated animate__fadeIn animate__faster">
-        <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-theme-from/5 rounded-full blur-[80px] animate-blob pointer-events-none z-0"></div>
-        <div className="absolute top-0 left-0 right-0 h-15 bg-gradient-to-b from-theme-light to-transparent pointer-events-none z-0"></div>
+      <Card className="w-full bg-gradient-to-b from-[#F5F8FD] to-white border border-slate-200 rounded-[20px] overflow-hidden p-3 sm:p-4 print:p-0 print:border-0 print:shadow-none print:rounded-none print:bg-none print:bg-white relative animate__animated animate__fadeIn animate__faster">
+        <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-theme-from/5 rounded-full blur-[80px] animate-blob pointer-events-none z-0 print:hidden"></div>
+        <div className="absolute top-0 left-0 right-0 h-15 bg-gradient-to-b from-theme-light to-transparent pointer-events-none z-0 print:hidden"></div>
 
-        <div className="flex flex-wrap justify-between items-center mb-3 gap-3 relative z-10">
+        <div className="flex flex-wrap justify-between items-center mb-3 gap-3 relative z-10 print:hidden">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-theme-from to-theme-to flex items-center justify-center shrink-0 shadow-sm border border-black/5 text-white">
               <HandCoins className="w-5 h-5" />
@@ -80,7 +80,7 @@ function App() {
           </div>
         </div>
 
-        <div className="relative z-10 mb-2 -mx-1 overflow-x-auto">
+        <div className="relative z-10 mb-2 -mx-1 overflow-x-auto print:hidden">
           <div className="flex gap-1 bg-slate-50 p-0.5 rounded-lg border border-slate-200 w-max mx-1" role="tablist" aria-label="Secciones">
             {TABS.map(t => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}

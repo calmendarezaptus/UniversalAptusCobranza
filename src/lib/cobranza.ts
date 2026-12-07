@@ -124,21 +124,33 @@ export const clienteOptions = (rows: Cliente[]): Option[] =>
 
 const csvCell = (v: unknown) => {
   let s = String(v ?? '')
-  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s
+  // Texto que empieza con = + - @ se antepone con ' para que Excel no lo tome como fórmula (salvo números como "-12.50").
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
+// CSV con BOM para que Excel respete acentos.
+const csv = (head: string[], rows: unknown[][]) => '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n')
+
 export function estadoCuentaCsv(ec: EstadoCuenta): string {
   const head = ['Cliente', 'Factura', 'Fecha', 'Vence', 'Días vencidos', 'Estado', 'Moneda', 'Total', 'Pagos', 'Saldo', 'Folio CFDI', 'UUID CFDI', 'Prebill', 'Referencia']
-  const rows = ec.facturas.map(f => [ec.cliente.nombre, f.numero, f.fecha, f.vence, f.dias_vencidos, STATUS_LABEL[f.status] ?? f.status, f.moneda, f.total, f.pagos, f.saldo, f.folio_cfdi ?? '', f.uuid_cfdi ?? '', f.prebill_id ?? '', f.referencia ?? ''])
-  return '﻿' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n')
+  return csv(head, ec.facturas.map(f => [ec.cliente.nombre, f.numero, f.fecha, f.vence, f.dias_vencidos, STATUS_LABEL[f.status] ?? f.status, f.moneda, f.total, f.pagos, f.saldo, f.folio_cfdi ?? '', f.uuid_cfdi ?? '', f.prebill_id ?? '', f.referencia ?? '']))
 }
 
-export function descargar(nombre: string, contenido: string, tipo = 'text/csv;charset=utf-8') {
-  const blob = new Blob([contenido], { type: tipo })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob); a.download = nombre
-  document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+// Lo que dice la columna "Qué revisar" de la pantalla.
+export const porRevisar = (x: FacturaCfdi) =>
+  [...(x.aplica === false && x.motivo ? [x.motivo] : []), ...(x.problemas ?? []).map(p => `${p.descripcion}${p.detalle ? ` (${p.detalle})` : ''}`)]
+
+export function facturasCfdiCsv(rows: FacturaCfdi[]): string {
+  const head = ['Prebill', 'Cliente', 'Factura', 'Estado', 'Fecha', 'Total', 'Moneda', 'CFDI', 'Estado CFDI', 'UUID', 'Total CFDI', 'Qué revisar']
+  return csv(head, rows.map(x => [x.prebill_id, x.cliente_nombre, x.factura.numero, STATUS_LABEL[x.factura.status] ?? x.factura.status, x.factura.fecha ?? '', x.factura.total, x.factura.moneda,
+    x.cfdi ? [x.cfdi.serie, x.cfdi.folio].filter(Boolean).join('-') || 'Registrado' : x.aplica === false ? 'Aún no aplica' : 'Sin CFDI',
+    x.cfdi?.estado ?? '', x.cfdi?.uuid ?? '', x.cfdi?.total ?? '', porRevisar(x).join(' · ')]))
+}
+
+// Las líneas del LEDES 1998B con todos sus campos (encabezados tal como los define el formato).
+export function ledesCsv(l: Pick<Ledes, 'filas'>): string {
+  const campos = [...new Set(l.filas.flatMap(r => Object.keys(r)))]
+  return csv(campos, l.filas.map(r => campos.map(k => r[k] ?? '')))
 }
 // Nombre de archivo seguro (sin / \ : * ? " < > |).
 export const archivo = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80)

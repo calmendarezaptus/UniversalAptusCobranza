@@ -73,3 +73,22 @@ test('facturas por moneda: orden de los totales, sin perder monedas que no venga
   assert.deepEqual(lib.facturasPorMoneda({ facturas: [], totales_por_moneda: ec.totales_por_moneda }), [])
   assert.equal(lib.dinero(-12.5), '$-12.50')
 })
+
+test('CSV de facturas y CFDI: estado, CFDI y qué revisar', () => {
+  const rows = [
+    { prebill_id: 14, cliente_nombre: 'Cliente de Prueba', factura: { numero: 'INV-000874', status: 'paid', total: 11600, moneda: 'MXN', fecha: '2026-12-01' }, cfdi: { serie: 'A', folio: '4', estado: 'vigente', uuid: 'U-1', total: 11600 } },
+    { prebill_id: 15, cliente_nombre: 'Cliente de Prueba', factura: { numero: 'INV-000875', status: 'sent', total: 500, moneda: 'MXN' }, cfdi: null, aplica: false, motivo: 'Se timbra al pagar', problemas: [{ tipo: 'x', severidad: 'aviso', descripcion: 'Sin RFC', detalle: 'Books' }] },
+  ]
+  const lineas = lib.facturasCfdiCsv(rows).replace('﻿', '').split('\r\n')
+  assert.equal(lineas[0], 'Prebill,Cliente,Factura,Estado,Fecha,Total,Moneda,CFDI,Estado CFDI,UUID,Total CFDI,Qué revisar')
+  assert.equal(lineas[1], '14,Cliente de Prueba,INV-000874,Pagada,2026-12-01,11600,MXN,A-4,vigente,U-1,11600,')
+  assert.equal(lineas[2], '15,Cliente de Prueba,INV-000875,Enviada,,500,MXN,Aún no aplica,,,,Se timbra al pagar · Sin RFC (Books)')
+})
+
+test('CSV del LEDES: todos los campos y negativos sin apóstrofo', () => {
+  const csv = lib.ledesCsv({ filas: [{ INVOICE_NUMBER: 'INV-1', LINE_ITEM_ADJUSTMENT_AMOUNT: '-12.50', LINE_ITEM_DESCRIPTION: '=SUMA(A1)' }, { INVOICE_NUMBER: 'INV-1', LINE_ITEM_TOTAL: '100' }] })
+  const lineas = csv.replace('﻿', '').split('\r\n')
+  assert.equal(lineas[0], 'INVOICE_NUMBER,LINE_ITEM_ADJUSTMENT_AMOUNT,LINE_ITEM_DESCRIPTION,LINE_ITEM_TOTAL')
+  assert.equal(lineas[1], "INV-1,-12.50,'=SUMA(A1),")
+  assert.equal(lineas[2], 'INV-1,,,100')
+})

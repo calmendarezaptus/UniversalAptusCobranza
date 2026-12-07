@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Building2, CheckCircle2, Download, FileCode2, Loader2, RefreshCw, Search } from 'lucide-react'
+import { BotonCsv, BotonPdf, descargarTexto, EncabezadoImpresion } from '@/components/Exportar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/utils'
 import { inputCls } from '@/lib/ui'
 import {
-  ANTIGUEDAD, archivo, clienteOptions, descargar, dinero, estadoCuentaCsv, facturasPorMoneda, formatFecha, getClientes, getEstadoCuenta, getFacturasCfdi, getLedes,
-  PROVEEDOR_LABEL, STATUS_LABEL, validateEstadoCuenta, validateLedes, type EstadoCuenta, type FacturasCfdi, type FiltrosEc, type Ledes, type OpcionesLedes, type Option,
+  ANTIGUEDAD, archivo, clienteOptions, dinero, estadoCuentaCsv, facturasCfdiCsv, facturasPorMoneda, formatFecha, getClientes, getEstadoCuenta, getFacturasCfdi, getLedes,
+  ledesCsv, porRevisar, PROVEEDOR_LABEL, STATUS_LABEL, validateEstadoCuenta, validateLedes, type EstadoCuenta, type FacturasCfdi, type FiltrosEc, type Ledes, type OpcionesLedes, type Option,
 } from '@/lib/cobranza'
 
 const th = 'px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 text-left whitespace-nowrap'
@@ -60,7 +61,7 @@ export function EstadoCuentaTab({ org }: { org: string }) {
   const grupos = useMemo(() => (mostrado ? facturasPorMoneda(mostrado) : []), [mostrado])
   return (
     <div className="space-y-2">
-      <div className={cn(barra, 'flex flex-wrap items-end gap-2')}>
+      <div className={cn(barra, 'flex flex-wrap items-end gap-2 print:hidden')}>
         <div className="w-full sm:w-96">
           <SearchSelect label="Cliente" icon={<Building2 className="w-3.5 h-3.5 text-slate-400" />} options={clientes.rows} value={f.cliente_id}
             onChange={id => setF(x => ({ ...x, cliente_id: id }))} loading={clientes.loading} placeholder="Elegir cliente" searchPlaceholder="Buscar cliente..."
@@ -80,8 +81,10 @@ export function EstadoCuentaTab({ org }: { org: string }) {
         <label className="flex flex-col gap-0.5"><span className={miniLabel}>Fecha de corte</span>
           <Input type="date" className={cn(inputCls, 'h-8 w-36')} value={f.hasta} onChange={e => setF(x => ({ ...x, hasta: e.target.value }))} /></label>
         {mostrado && (
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200 ml-auto" disabled={!mostrado.facturas.length}
-            onClick={() => descargar(`Estado de cuenta ${archivo(mostrado.cliente.nombre)} ${mostrado.fecha_corte}.csv`, estadoCuentaCsv(mostrado))}><Download className="w-3.5 h-3.5" />CSV</Button>
+          <div className="flex gap-2 ml-auto">
+            <BotonCsv nombre={`Estado de cuenta ${archivo(mostrado.cliente.nombre)} ${mostrado.fecha_corte}`} csv={() => estadoCuentaCsv(mostrado)} disabled={!mostrado.facturas.length} />
+            <BotonPdf titulo={`Estado de cuenta ${archivo(mostrado.cliente.nombre)} ${mostrado.fecha_corte}`} />
+          </div>
         )}
       </div>
       {clientes.error && <Aviso>{clientes.error}</Aviso>}
@@ -91,6 +94,9 @@ export function EstadoCuentaTab({ org }: { org: string }) {
       {loading && <p role="status" className="text-sm text-slate-600 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-theme-text" />Consultando Books…</p>}
       {mostrado && (
         <div className={cn('space-y-2 transition-opacity', loading && 'opacity-50')}>
+          <EncabezadoImpresion titulo="Estado de cuenta" lineas={[
+            `${mostrado.estado === 'todas' ? 'Todas las facturas' : 'Facturas con saldo'}${f.desde ? ` desde el ${formatFecha(f.desde)}` : ''} · fecha de corte ${formatFecha(mostrado.fecha_corte)}`,
+          ]} />
           {/* Cliente en una franja */}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border border-slate-200 rounded-lg bg-white px-3 py-1.5 text-[11px] text-slate-500">
             <span className="min-w-0">
@@ -187,7 +193,11 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
   const conProblema = (data?.facturas ?? []).filter(x => x.problemas?.length).length
   return (
     <div className="space-y-2">
-      <div className={cn(barra, 'flex flex-wrap items-center justify-between gap-2')}>
+      <EncabezadoImpresion titulo="Facturas y CFDI" lineas={[
+        data && `CFDI desde ${PROVEEDOR_LABEL[data.proveedor] ?? data.proveedor}${data.solo_pagadas ? ' · solo cuentan las facturas pagadas' : ''} · ${rows.length} de ${data.facturas.length} factura(s)`,
+        texto.trim() && `Búsqueda: "${texto.trim()}"`,
+      ]} />
+      <div className={cn(barra, 'flex flex-wrap items-center justify-between gap-2 print:hidden')}>
         <p className="text-[11px] text-slate-500">
           {data ? <>CFDI desde <span className="font-semibold text-slate-700">{PROVEEDOR_LABEL[data.proveedor] ?? data.proveedor}</span>{data.solo_pagadas ? ' · solo cuentan las facturas pagadas' : ''}
             {' · '}{rows.length} de {data.facturas.length} factura(s){conProblema ? ` · ${conProblema} con algo que revisar` : ''}</> : ' '}
@@ -198,6 +208,8 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
             <Input className={cn(inputCls, 'h-8 pl-8')} placeholder="Buscar cliente, factura o UUID" value={texto} onChange={e => setTexto(e.target.value)} aria-label="Buscar factura" />
           </div>
           <Button variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200" disabled={loading} onClick={() => void load(true)}><RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />Volver a leer CFDI</Button>
+          <BotonCsv nombre={`Facturas y CFDI ${new Date().toISOString().slice(0, 10)}`} csv={() => facturasCfdiCsv(rows)} disabled={!rows.length} />
+          <BotonPdf titulo={`Facturas y CFDI ${new Date().toISOString().slice(0, 10)}`} disabled={!rows.length} />
         </div>
       </div>
       {error && <Aviso>{error}</Aviso>}
@@ -205,14 +217,14 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
       {data && (!rows.length ? <p className="text-sm text-slate-500">{data.facturas.length ? 'Ninguna factura coincide.' : 'Todavía no hay Prebills facturadas.'}</p> : (
         <div className={marco}>
           <table className="w-full min-w-[1000px] table-fixed text-xs">
-            <colgroup><col className="w-[70px]" /><col /><col className="w-[120px]" /><col className="w-[96px]" /><col className="w-[84px]" /><col className="w-[140px]" /><col className="w-[170px]" /><col className="w-[25%]" /><col className="w-[76px]" /></colgroup>
+            <colgroup><col className="w-[70px]" /><col /><col className="w-[120px]" /><col className="w-[96px]" /><col className="w-[84px]" /><col className="w-[140px]" /><col className="w-[170px]" /><col className="w-[25%]" /><col className="w-[76px] print:w-0" /></colgroup>
             <thead className={thead}><tr>
               <th className={th}>Prebill</th><th className={th}>Cliente</th><th className={th}>Factura</th><th className={th}>Estado</th><th className={th}>Fecha</th>
-              <th className={cn(th, 'text-right')}>Total</th><th className={th}>CFDI</th><th className={th}>Qué revisar</th><th className={th}></th>
+              <th className={cn(th, 'text-right')}>Total</th><th className={th}>CFDI</th><th className={th}>Qué revisar</th><th className={cn(th, 'print:hidden')}></th>
             </tr></thead>
             <tbody>
               {rows.map(x => {
-                const revisar = [...(x.aplica === false && x.motivo ? [x.motivo] : []), ...(x.problemas ?? []).map(p => `${p.descripcion}${p.detalle ? ` (${p.detalle})` : ''}`)]
+                const revisar = porRevisar(x)
                 const grave = x.problemas?.some(p => p.severidad === 'error')
                 return (
                   <tr key={x.prebill_id} className={fila}>
@@ -227,7 +239,7 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
                         : x.aplica === false ? <span className="text-slate-500">Aún no aplica</span> : <span className="text-amber-700 font-semibold">Sin CFDI</span>}
                     </td>
                     <td className={cn(td, 'truncate text-[11px]', grave ? 'text-red-700' : revisar.length ? 'text-amber-800' : 'text-slate-300')} title={revisar.join('\n')}>{revisar.join(' · ') || '—'}</td>
-                    <td className="px-2 py-0.5"><Button variant="outline" size="sm" className="h-6 px-2 text-[11px] gap-1 border-slate-200" onClick={() => onLedes(x.prebill_id)}><FileCode2 className="w-3 h-3" />LEDES</Button></td>
+                    <td className="px-2 py-0.5 print:hidden"><Button variant="outline" size="sm" className="h-6 px-2 text-[11px] gap-1 border-slate-200" onClick={() => onLedes(x.prebill_id)}><FileCode2 className="w-3 h-3" />LEDES</Button></td>
                   </tr>
                 )
               })}
@@ -235,7 +247,7 @@ export function FacturasCfdiTab({ org, onLedes }: { org: string; onLedes: (prebi
           </table>
         </div>
       ))}
-      <p className="text-[11px] text-slate-500">El CFDI se registra en Aptus o en Zoho Creator según la configuración del despacho; aquí solo se consulta. Pasa el cursor sobre el CFDI para ver el UUID.</p>
+      <p className="text-[11px] text-slate-500 print:hidden">El CFDI se registra en Aptus o en Zoho Creator según la configuración del despacho; aquí solo se consulta. Pasa el cursor sobre el CFDI para ver el UUID.</p>
     </div>
   )
 }
@@ -262,7 +274,7 @@ export function LedesTab({ org, prebillInicial }: { org: string; prebillInicial:
   const factura = ledes?.filas[0]?.INVOICE_NUMBER
   return (
     <div className="space-y-2">
-      <form className={cn(barra, 'flex flex-wrap items-end gap-2')} onSubmit={e => { e.preventDefault(); void generar() }}>
+      <form className={cn(barra, 'flex flex-wrap items-end gap-2 print:hidden')} onSubmit={e => { e.preventDefault(); void generar() }}>
         <label className="flex flex-col gap-0.5"><span className={miniLabel}>Prebill</span>
           <Input inputMode="numeric" className={cn(inputCls, 'h-8 w-24')} placeholder="Ej. 3" value={prebill} onChange={e => setPrebill(e.target.value.replace(/\D/g, ''))} /></label>
         <label className="flex flex-col gap-0.5"><span className={miniLabel}>ID del cliente (opcional)</span>
@@ -272,12 +284,19 @@ export function LedesTab({ org, prebillInicial }: { org: string; prebillInicial:
         <label className="flex flex-col gap-0.5"><span className={miniLabel}>ID del despacho (opcional)</span>
           <Input className={cn(inputCls, 'h-8 w-52')} placeholder="Por omisión: RFC o nombre" value={o.law_firm_id} onChange={e => setO(x => ({ ...x, law_firm_id: e.target.value }))} /></label>
         <Button type="submit" className="h-8" disabled={!!invalid || loading}>{loading ? 'Armando…' : 'Generar'}</Button>
-        {ledes && <Button type="button" variant="outline" className="h-8 gap-1.5 border-slate-200 ml-auto" onClick={() => descargar(`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}.txt`, ledes.texto, 'text/plain;charset=utf-8')}><Download className="w-4 h-4" />Descargar .txt</Button>}
+        {ledes && (
+          <div className="flex gap-2 ml-auto">
+            <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 border-slate-200" onClick={() => descargarTexto(`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}.txt`, ledes.texto, 'text/plain;charset=utf-8')}><Download className="w-3.5 h-3.5" />LEDES .txt</Button>
+            <BotonCsv nombre={`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}`} csv={() => ledesCsv(ledes)} />
+            <BotonPdf titulo={`LEDES ${archivo(factura || 'Prebill ' + ledes.prebill_id)}`} />
+          </div>
+        )}
       </form>
       {prebill && invalid && <Aviso>{invalid}</Aviso>}
       {error && <Aviso>{error}</Aviso>}
       {ledes && (
         <div className={cn('space-y-2 transition-opacity', loading && 'opacity-50')}>
+          <EncabezadoImpresion titulo="LEDES 1998B" lineas={[[o.client_id && `CLIENT_ID ${o.client_id}`, o.client_matter_id && `CLIENT_MATTER_ID ${o.client_matter_id}`, o.law_firm_id && `LAW_FIRM_ID ${o.law_firm_id}`].filter(Boolean).join(' · ')]} />
           <div className="flex flex-wrap items-baseline gap-x-4 border border-slate-200 rounded-lg bg-white px-3 py-1.5 text-[11px] text-slate-500">
             <b className="text-sm text-slate-900">Prebill #{ledes.prebill_id}{factura ? ` · ${factura}` : ''}</b>
             <span>{ledes.lineas} línea(s)</span>
